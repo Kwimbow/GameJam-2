@@ -223,34 +223,46 @@ namespace GameJam.Anomalies
             for (int i = 0; i < allAnomalies.Count; i++)
             {
                 AnomalyBase candidate = allAnomalies[i];
-                if (candidate != null && !candidate.IsActive && candidate.isActiveAndEnabled)
+                if (candidate == null || candidate.IsActive || !candidate.isActiveAndEnabled)
                 {
-                    candidateBuffer.Add(candidate);
+                    continue;
                 }
+
+                if (!TryEnsureOwnerRoom(candidate))
+                {
+                    continue;
+                }
+
+                candidateBuffer.Add(candidate);
             }
 
-            if (candidateBuffer.Count == 0)
+            while (candidateBuffer.Count > 0)
             {
-                return false;
+                int randomIndex = UnityEngine.Random.Range(0, candidateBuffer.Count);
+                AnomalyBase chosen = candidateBuffer[randomIndex];
+
+                // Swap-remove so failed candidates are not re-picked within the same spawn attempt.
+                int lastIndex = candidateBuffer.Count - 1;
+                candidateBuffer[randomIndex] = candidateBuffer[lastIndex];
+                candidateBuffer.RemoveAt(lastIndex);
+
+                if (!IsConfiguredCameraRoom(chosen.OwnerRoom) || !chosen.Activate())
+                {
+                    continue;
+                }
+
+                activeAnomalies.Add(chosen);
+
+                bool isViewedRoom = securityCameraRig != null &&
+                                    securityCameraRig.CurrentRoom != null &&
+                                    chosen.OwnerRoom == securityCameraRig.CurrentRoom;
+
+                OnAnomalySpawned?.Invoke(chosen, isViewedRoom);
+                UpdateThreatState();
+                return true;
             }
 
-            int randomIndex = UnityEngine.Random.Range(0, candidateBuffer.Count);
-            AnomalyBase chosen = candidateBuffer[randomIndex];
-
-            if (!chosen.Activate())
-            {
-                return false;
-            }
-
-            activeAnomalies.Add(chosen);
-
-            bool isViewedRoom = securityCameraRig != null &&
-                                securityCameraRig.CurrentRoom != null &&
-                                chosen.OwnerRoom == securityCameraRig.CurrentRoom;
-
-            OnAnomalySpawned?.Invoke(chosen, isViewedRoom);
-            UpdateThreatState();
-            return true;
+            return false;
         }
 
         private IEnumerator SpawnLoopRoutine()
@@ -399,41 +411,191 @@ namespace GameJam.Anomalies
 
             for (int i = 0; i < registeredAnomalies.Count; i++)
             {
-                AddAnomalyUnique(registeredAnomalies[i], seen);
+                AnomalyBase anomaly = registeredAnomalies[i];
+                if (anomaly == null)
+                {
+                    Debug.LogWarning($"[AnomalyManager] Registered Anomalies contains a null entry at index {i}.", this);
+                    continue;
+                }
+
+                TryAddOwnedAnomaly(anomaly, seen);
             }
 
             if (gatherAnomaliesFromCameraRigRooms && securityCameraRig != null)
             {
                 IReadOnlyList<RoomController> rooms = securityCameraRig.Rooms;
-                for (int r = 0; r < rooms.Count; r++)
+                if (rooms != null)
                 {
-                    RoomController room = rooms[r];
-                    if (room == null)
+                    for (int r = 0; r < rooms.Count; r++)
                     {
-                        continue;
-                    }
-
-                    IReadOnlyList<AnomalyBase> roomAnomalies = room.Anomalies;
-                    for (int a = 0; a < roomAnomalies.Count; a++)
-                    {
-                        AnomalyBase anomaly = roomAnomalies[a];
-                        if (anomaly != null && anomaly.OwnerRoom == null)
+                        RoomController room = rooms[r];
+                        if (room == null)
                         {
-                            anomaly.AssignOwnerRoom(room);
+                            continue;
                         }
 
-                        AddAnomalyUnique(anomaly, seen);
+                        IReadOnlyList<AnomalyBase> roomAnomalies = room.Anomalies;
+                        if (roomAnomalies == null)
+                        {
+                            continue;
+                        }
+
+                        for (int a = 0; a < roomAnomalies.Count; a++)
+                        {
+                            TryAddOwnedAnomaly(roomAnomalies[a], seen);
+                        }
                     }
                 }
             }
         }
 
-        private void AddAnomalyUnique(AnomalyBase anomaly, HashSet<AnomalyBase> seen)
+        private void TryAddOwnedAnomaly(AnomalyBase anomaly, HashSet<AnomalyBase> seen)
         {
-            if (anomaly != null && seen.Add(anomaly))
+            if (anomaly == null || !seen.Add(anomaly))
             {
-                allAnomalies.Add(anomaly);
+                return;
             }
+
+            if (!TryEnsureOwnerRoom(anomaly))
+            {
+                return;
+            }
+
+            allAnomalies.Add(anomaly);
+        }
+
+        private bool TryEnsureOwnerRoom(AnomalyBase anomaly)
+        {
+            if (anomaly == null)
+            {
+                return false;
+            }
+
+            if (securityCameraRig == null)
+            {
+                Debug.LogWarning(
+                    $"[AnomalyManager] Rejecting anomaly '{anomaly.name}' ({anomaly.GetType().Name}): SecurityCameraRig is not assigned.",
+                    anomaly);
+                return false;
+            }
+
+            IReadOnlyList<RoomController> rooms = securityCameraRig.Rooms;
+            if (rooms == null || rooms.Count == 0)
+            {
+                Debug.LogWarning(
+                    $"[AnomalyManager] Rejecting anomaly '{anomaly.name}' ({anomaly.GetType().Name}): SecurityCameraRig has no configured rooms.",
+                    anomaly);
+                return false;
+            }
+
+            RoomController collectionRoom = FindUniqueCollectionRoom(anomaly, rooms, out RoomController conflictingRoom);
+            if (conflictingRoom != null)
+            {
+                Debug.LogWarning(
+                    $"[AnomalyManager] Rejecting anomaly '{anomaly.name}' ({anomaly.GetType().Name}): appears in conflicting room collections '{collectionRoom.DisplayName}' and '{conflictingRoom.DisplayName}'.",
+                    anomaly);
+                return false;
+            }
+
+            anomaly.TryResolveOwnerRoom();
+            RoomController resolvedOwner = anomaly.OwnerRoom;
+
+            if (resolvedOwner != null)
+            {
+                if (collectionRoom != null && resolvedOwner != collectionRoom)
+                {
+                    Debug.LogWarning(
+                        $"[AnomalyManager] Rejecting anomaly '{anomaly.name}' ({anomaly.GetType().Name}): OwnerRoom '{resolvedOwner.DisplayName}' conflicts with room collection '{collectionRoom.DisplayName}'.",
+                        anomaly);
+                    return false;
+                }
+
+                if (!IsConfiguredCameraRoom(resolvedOwner))
+                {
+                    Debug.LogWarning(
+                        $"[AnomalyManager] Rejecting anomaly '{anomaly.name}' ({anomaly.GetType().Name}): OwnerRoom '{resolvedOwner.DisplayName}' is not in SecurityCameraRig.Rooms.",
+                        anomaly);
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (collectionRoom != null)
+            {
+                anomaly.AssignOwnerRoom(collectionRoom);
+                return anomaly.OwnerRoom == collectionRoom && IsConfiguredCameraRoom(anomaly.OwnerRoom);
+            }
+
+            Debug.LogWarning(
+                $"[AnomalyManager] Rejecting anomaly '{anomaly.name}' ({anomaly.GetType().Name}): no valid OwnerRoom could be resolved from hierarchy or SecurityCameraRig.Rooms.",
+                anomaly);
+            return false;
+        }
+
+        private static RoomController FindUniqueCollectionRoom(
+            AnomalyBase anomaly,
+            IReadOnlyList<RoomController> rooms,
+            out RoomController conflictingRoom)
+        {
+            RoomController firstMatch = null;
+            conflictingRoom = null;
+
+            for (int r = 0; r < rooms.Count; r++)
+            {
+                RoomController room = rooms[r];
+                if (room == null)
+                {
+                    continue;
+                }
+
+                IReadOnlyList<AnomalyBase> roomAnomalies = room.Anomalies;
+                if (roomAnomalies == null)
+                {
+                    continue;
+                }
+
+                for (int a = 0; a < roomAnomalies.Count; a++)
+                {
+                    if (roomAnomalies[a] != anomaly)
+                    {
+                        continue;
+                    }
+
+                    if (firstMatch == null)
+                    {
+                        firstMatch = room;
+                    }
+                    else if (firstMatch != room)
+                    {
+                        conflictingRoom = room;
+                        return firstMatch;
+                    }
+
+                    break;
+                }
+            }
+
+            return firstMatch;
+        }
+
+        private bool IsConfiguredCameraRoom(RoomController room)
+        {
+            if (room == null || securityCameraRig == null || securityCameraRig.Rooms == null)
+            {
+                return false;
+            }
+
+            IReadOnlyList<RoomController> rooms = securityCameraRig.Rooms;
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                if (rooms[i] == room)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void ValidateSettings()

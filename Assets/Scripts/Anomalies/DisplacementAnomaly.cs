@@ -38,6 +38,12 @@ namespace GameJam.Anomalies
             {
                 Debug.LogWarning($"[DisplacementAnomaly] '{name}' has no Alternate Transform assigned.", this);
             }
+            else if (targetTransform == alternateTransform)
+            {
+                Debug.LogWarning(
+                    $"[DisplacementAnomaly] '{name}' has the same Transform assigned to Target Transform and Alternate Transform.",
+                    this);
+            }
         }
 
         private void OnDisable()
@@ -45,11 +51,34 @@ namespace GameJam.Anomalies
             StopMoveCoroutine();
         }
 
+        protected override bool ValidateActivation(out string failureReason)
+        {
+            if (targetTransform == null)
+            {
+                failureReason = "Target Transform is missing.";
+                return false;
+            }
+
+            if (alternateTransform == null)
+            {
+                failureReason = "Alternate Transform is missing.";
+                return false;
+            }
+
+            if (targetTransform == alternateTransform)
+            {
+                failureReason = "Target Transform and Alternate Transform cannot be the same Transform.";
+                return false;
+            }
+
+            failureReason = null;
+            return true;
+        }
+
         protected override void OnActivateAnomaly()
         {
             if (targetTransform == null || alternateTransform == null)
             {
-                Debug.LogWarning($"[DisplacementAnomaly] Cannot activate '{name}': Target or Alternate Transform is missing.", this);
                 return;
             }
 

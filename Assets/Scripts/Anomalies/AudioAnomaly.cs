@@ -27,16 +27,7 @@ namespace GameJam.Anomalies
         protected override void Awake()
         {
             base.Awake();
-
-            if (targetAudioSource == null)
-            {
-                TryGetComponent(out targetAudioSource);
-            }
-
-            if (targetAudioSource == null && OwnerRoom != null)
-            {
-                targetAudioSource = OwnerRoom.RoomAudioSource;
-            }
+            EnsureTargetAudioSource();
 
             if (targetAudioSource == null)
             {
@@ -50,22 +41,41 @@ namespace GameJam.Anomalies
             RestoreAudioSource();
         }
 
-        protected override void OnActivateAnomaly()
+        protected override bool ValidateActivation(out string failureReason)
         {
+            EnsureTargetAudioSource();
+
             if (targetAudioSource == null)
             {
-                Debug.LogWarning($"[AudioAnomaly] Cannot activate '{name}': Target AudioSource is missing.", this);
-                return;
+                failureReason = "Target AudioSource is missing.";
+                return false;
             }
 
-            CacheOriginalSourceState();
+            if (!HasUsableClip())
+            {
+                failureReason = "No usable AudioClip is assigned.";
+                return false;
+            }
+
+            failureReason = null;
+            return true;
+        }
+
+        protected override void OnActivateAnomaly()
+        {
+            EnsureTargetAudioSource();
+            if (targetAudioSource == null)
+            {
+                return;
+            }
 
             AudioClip clipToPlay = SelectClip();
             if (clipToPlay == null)
             {
-                Debug.LogWarning($"[AudioAnomaly] '{name}' has no AudioClip assigned to play.", this);
                 return;
             }
+
+            CacheOriginalSourceState();
 
             targetAudioSource.clip = clipToPlay;
             targetAudioSource.loop = loop;
@@ -80,6 +90,40 @@ namespace GameJam.Anomalies
         {
             UnsubscribeRoomAudio();
             RestoreAudioSource();
+        }
+
+        private void EnsureTargetAudioSource()
+        {
+            if (targetAudioSource == null)
+            {
+                TryGetComponent(out targetAudioSource);
+            }
+
+            if (targetAudioSource == null && OwnerRoom != null)
+            {
+                targetAudioSource = OwnerRoom.RoomAudioSource;
+            }
+        }
+
+        private bool HasUsableClip()
+        {
+            if (fixedClip != null)
+            {
+                return true;
+            }
+
+            if (anomalyClips != null)
+            {
+                for (int i = 0; i < anomalyClips.Length; i++)
+                {
+                    if (anomalyClips[i] != null)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return targetAudioSource != null && targetAudioSource.clip != null;
         }
 
         private AudioClip SelectClip()

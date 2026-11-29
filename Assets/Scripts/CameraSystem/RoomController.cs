@@ -59,18 +59,27 @@ namespace GameJam.CameraSystem
                 Debug.LogWarning($"[RoomController] '{DisplayName}' is missing its Normal Camera Anchor.", this);
             }
 
-            // Ensure every non-null anomaly assigned to this room points back to this RoomController.
+            // Ensure every non-null anomaly assigned to this room points back to this RoomController
+            // without masking an explicit or parent-hierarchy OwnerRoom conflict.
             for (int i = 0; i < roomAnomalies.Count; i++)
             {
-                if (roomAnomalies[i] == null)
+                AnomalyBase anomaly = roomAnomalies[i];
+                if (anomaly == null)
                 {
                     Debug.LogWarning($"[RoomController] '{DisplayName}' has a null entry in Room Anomalies at index {i}.", this);
                     continue;
                 }
 
-                if (roomAnomalies[i].OwnerRoom == null)
+                anomaly.TryResolveOwnerRoom();
+                if (anomaly.OwnerRoom == null)
                 {
-                    roomAnomalies[i].AssignOwnerRoom(this);
+                    anomaly.AssignOwnerRoom(this);
+                }
+                else if (anomaly.OwnerRoom != this)
+                {
+                    Debug.LogWarning(
+                        $"[RoomController] '{DisplayName}' lists anomaly '{anomaly.name}' in Room Anomalies, but its OwnerRoom is '{anomaly.OwnerRoom.DisplayName}'.",
+                        anomaly);
                 }
             }
         }
@@ -88,6 +97,7 @@ namespace GameJam.CameraSystem
             if (active && hallucinationCameraAnchor == null)
             {
                 Debug.LogWarning($"[RoomController] '{DisplayName}' cannot switch to hallucination anchor because it is unassigned.", this);
+                return;
             }
 
             IsHallucinating = active;

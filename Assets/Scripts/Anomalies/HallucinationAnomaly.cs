@@ -20,15 +20,50 @@ namespace GameJam.Anomalies
         {
             base.Awake();
 
+            if (TargetRoom == null)
+            {
+                Debug.LogWarning($"[HallucinationAnomaly] '{name}' has no RoomController assigned.", this);
+            }
+        }
+
+        /// <summary>
+        /// Resolves OwnerRoom from explicit assignment, targetRoomOverride, or parent hierarchy.
+        /// </summary>
+        public override bool TryResolveOwnerRoom()
+        {
             if (OwnerRoom == null && targetRoomOverride != null)
             {
                 AssignOwnerRoom(targetRoomOverride);
             }
 
-            if (TargetRoom == null)
+            return base.TryResolveOwnerRoom();
+        }
+
+        protected override bool ValidateActivation(out string failureReason)
+        {
+            TryResolveOwnerRoom();
+
+            if (OwnerRoom == null)
             {
-                Debug.LogWarning($"[HallucinationAnomaly] '{name}' has no RoomController assigned.", this);
+                failureReason = "Owning RoomController is missing.";
+                return false;
             }
+
+            if (targetRoomOverride != null && targetRoomOverride != OwnerRoom)
+            {
+                failureReason = $"Target Room Override '{targetRoomOverride.DisplayName}' does not match OwnerRoom '{OwnerRoom.DisplayName}'.";
+                return false;
+            }
+
+            RoomController room = TargetRoom;
+            if (room.HallucinationCameraAnchor == null)
+            {
+                failureReason = $"Room '{room.DisplayName}' is missing its Hallucination Camera Anchor.";
+                return false;
+            }
+
+            failureReason = null;
+            return true;
         }
 
         protected override void OnActivateAnomaly()
@@ -36,7 +71,6 @@ namespace GameJam.Anomalies
             RoomController room = TargetRoom;
             if (room == null)
             {
-                Debug.LogWarning($"[HallucinationAnomaly] Cannot activate '{name}': RoomController is missing.", this);
                 return;
             }
 

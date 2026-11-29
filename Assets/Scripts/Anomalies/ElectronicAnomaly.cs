@@ -49,13 +49,26 @@ namespace GameJam.Anomalies
             StopFlickerAndRestore();
         }
 
+        protected override bool ValidateActivation(out string failureReason)
+        {
+            CacheLightStates();
+
+            if (!HasValidCachedLight())
+            {
+                failureReason = "No valid Light references are assigned.";
+                return false;
+            }
+
+            failureReason = null;
+            return true;
+        }
+
         protected override void OnActivateAnomaly()
         {
             CacheLightStates();
 
-            if (cachedLights.Count == 0)
+            if (!HasValidCachedLight())
             {
-                Debug.LogWarning($"[ElectronicAnomaly] Cannot activate '{name}': no Light references are assigned.", this);
                 return;
             }
 
@@ -74,29 +87,45 @@ namespace GameJam.Anomalies
 
         private void CacheLightStates()
         {
-            if (hasCachedLights)
+            if (hasCachedLights && cachedLights.Count > 0)
             {
                 return;
             }
 
             cachedLights.Clear();
-            for (int i = 0; i < targetLights.Count; i++)
+            if (targetLights != null)
             {
-                Light lightComp = targetLights[i];
-                if (lightComp == null)
+                for (int i = 0; i < targetLights.Count; i++)
                 {
-                    continue;
-                }
+                    Light lightComp = targetLights[i];
+                    if (lightComp == null)
+                    {
+                        continue;
+                    }
 
-                cachedLights.Add(new CachedLightState
-                {
-                    Light = lightComp,
-                    OriginalEnabled = lightComp.enabled,
-                    OriginalIntensity = lightComp.intensity
-                });
+                    cachedLights.Add(new CachedLightState
+                    {
+                        Light = lightComp,
+                        OriginalEnabled = lightComp.enabled,
+                        OriginalIntensity = lightComp.intensity
+                    });
+                }
             }
 
-            hasCachedLights = true;
+            hasCachedLights = cachedLights.Count > 0;
+        }
+
+        private bool HasValidCachedLight()
+        {
+            for (int i = 0; i < cachedLights.Count; i++)
+            {
+                if (cachedLights[i].Light != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private IEnumerator FlickerRoutine()

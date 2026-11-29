@@ -37,15 +37,30 @@ namespace GameJam.Anomalies
             }
         }
 
-        protected override void OnActivateAnomaly()
+        protected override bool ValidateActivation(out string failureReason)
         {
             if (mimicDuplicateObject == null)
             {
-                Debug.LogWarning($"[MimicAnomaly] Cannot activate '{name}': Mimic Duplicate Object is missing.", this);
-                return;
+                failureReason = "Mimic Duplicate Object is missing.";
+                return false;
             }
 
-            mimicDuplicateObject.SetActive(true);
+            if (mimicDuplicateObject == gameObject)
+            {
+                failureReason = "Mimic Duplicate Object cannot reference the controller's own GameObject.";
+                return false;
+            }
+
+            failureReason = null;
+            return true;
+        }
+
+        protected override void OnActivateAnomaly()
+        {
+            if (mimicDuplicateObject != null && mimicDuplicateObject != gameObject)
+            {
+                mimicDuplicateObject.SetActive(true);
+            }
         }
 
         protected override void OnResolveAnomaly()

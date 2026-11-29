@@ -37,15 +37,30 @@ namespace GameJam.Anomalies
             }
         }
 
-        protected override void OnActivateAnomaly()
+        protected override bool ValidateActivation(out string failureReason)
         {
             if (entityVisualObject == null)
             {
-                Debug.LogWarning($"[EntityAnomaly] Cannot activate '{name}': Entity Visual Object is missing.", this);
-                return;
+                failureReason = "Entity Visual Object is missing.";
+                return false;
             }
 
-            entityVisualObject.SetActive(true);
+            if (entityVisualObject == gameObject)
+            {
+                failureReason = "Entity Visual Object cannot reference the controller's own GameObject.";
+                return false;
+            }
+
+            failureReason = null;
+            return true;
+        }
+
+        protected override void OnActivateAnomaly()
+        {
+            if (entityVisualObject != null && entityVisualObject != gameObject)
+            {
+                entityVisualObject.SetActive(true);
+            }
         }
 
         protected override void OnResolveAnomaly()

@@ -48,10 +48,7 @@ namespace GameJam.Anomalies
                 anomalyType = ExpectedType;
             }
 
-            if (ownerRoom == null)
-            {
-                ownerRoom = GetComponentInParent<RoomController>();
-            }
+            TryResolveOwnerRoom();
         }
 
         /// <summary>
@@ -66,12 +63,53 @@ namespace GameJam.Anomalies
         }
 
         /// <summary>
-        /// Activates this anomaly if it is not already active.
+        /// Attempts to resolve OwnerRoom from existing assignment or the parent hierarchy.
+        /// </summary>
+        public virtual bool TryResolveOwnerRoom()
+        {
+            if (ownerRoom == null)
+            {
+                ownerRoom = GetComponentInParent<RoomController>(true);
+            }
+
+            return ownerRoom != null;
+        }
+
+        /// <summary>
+        /// Returns true if this anomaly is inactive, enabled, and passes subclass reference validation.
+        /// </summary>
+        public bool CanActivate(out string failureReason)
+        {
+            if (IsActive)
+            {
+                failureReason = "Anomaly is already active.";
+                return false;
+            }
+
+            if (!isActiveAndEnabled)
+            {
+                failureReason = "Anomaly component or GameObject is inactive.";
+                return false;
+            }
+
+            return ValidateActivation(out failureReason);
+        }
+
+        /// <summary>
+        /// Activates this anomaly if it is not already active and passes reference validation.
         /// </summary>
         public bool Activate()
         {
             if (IsActive)
             {
+                return false;
+            }
+
+            if (!CanActivate(out string failureReason))
+            {
+                Debug.LogWarning(
+                    $"[{GetType().Name}] Cannot activate '{name}': {failureReason}",
+                    this);
                 return false;
             }
 
@@ -94,6 +132,15 @@ namespace GameJam.Anomalies
             IsActive = false;
             OnResolveAnomaly();
             OnResolved?.Invoke(this);
+            return true;
+        }
+
+        /// <summary>
+        /// Validates subclass-specific Inspector references before activation mutates state.
+        /// </summary>
+        protected virtual bool ValidateActivation(out string failureReason)
+        {
+            failureReason = null;
             return true;
         }
 
