@@ -20,6 +20,9 @@ public class UIFlowController : MonoBehaviour
     [Header("Boot Timing")]
     [SerializeField] private float bootBlackoutDelay = 0.5f; // Brief black screen pause before boot video starts
 
+    [Header("Debug / Testing")]
+    [SerializeField] private bool skipIntroForTesting = true;
+
     private bool isTransitioningToGameplay = false;
 
     private void Start()
@@ -34,10 +37,20 @@ public class UIFlowController : MonoBehaviour
             introVideoPlayer.loopPointReached += OnIntroVideoFinished;
         }
 
-        // Initial state: Main Menu active, Intro and Gameplay hidden
-        SetPanelInstant(mainMenuGroup, true);
-        SetPanelInstant(introGroup, false);
-        SetPanelInstant(gameplayUIGroup, false);
+        if (skipIntroForTesting)
+        {
+            // Testing state: Gameplay UI active immediately
+            SetPanelInstant(mainMenuGroup, false);
+            SetPanelInstant(introGroup, false);
+            SetPanelInstant(gameplayUIGroup, true);
+        }
+        else
+        {
+            // Normal state: Main Menu active, Intro and Gameplay hidden
+            SetPanelInstant(mainMenuGroup, true);
+            SetPanelInstant(introGroup, false);
+            SetPanelInstant(gameplayUIGroup, false);
+        }
     }
 
     private void OnDestroy()
