@@ -13,8 +13,10 @@ public class ThreatLevelUI : MonoBehaviour
 
     [Header("Bar Visibility")]
     [Range(0f, 1f)]
-    [SerializeField] private float inactiveAlpha = 0.15f;
-    [SerializeField] private float activeAlpha = 1.0f;
+    [SerializeField] private float inactiveAlpha = 0f;
+    [Range(0f, 1f)]
+    [SerializeField] private float activeAlpha = 1f;
+    [Range(0f, 1f)]
     [SerializeField] private float criticalBlinkSpeed = 8f;
 
     private Coroutine blinkCoroutine;
