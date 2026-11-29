@@ -10,9 +10,8 @@ public class AnomalyReportController : MonoBehaviour
     [Serializable]
     public class AnomalyCategoryOption
     {
-        public AnomalyType anomalyType;    // Pick directly from your project's AnomalyType enum dropdown
-        public Button categoryButton;      // The icon button inside your list
-        public Image selectionHighlight;   // Optional highlight/frame Image (tints button Image if null)
+        public AnomalyType anomalyType;
+        public Button categoryButton;
     }
 
     [Header("Core System Reference")]
@@ -28,7 +27,7 @@ public class AnomalyReportController : MonoBehaviour
     [Header("Anomaly Category Buttons")]
     [SerializeField] private AnomalyCategoryOption[] categories;
 
-    [Header("Selection Visuals")]
+    [Header("Button Image Colors")]
     [SerializeField] private Color normalColor = new Color(1f, 1f, 1f, 0.55f);
     [SerializeField] private Color selectedColor = Color.white;
 
@@ -78,7 +77,6 @@ public class AnomalyReportController : MonoBehaviour
 
     private void Update()
     {
-        // Keep button interactability synced with AnomalyManager.IsReportLockedOut
         UpdateButtonState();
     }
 
@@ -119,9 +117,8 @@ public class AnomalyReportController : MonoBehaviour
 
         if (anomalyManager != null)
         {
-            ReportResult result = anomalyManager.SubmitReport(chosenType);
+            anomalyManager.SubmitReport(chosenType);
 
-            // If it succeeded (or wasn't locked out), restore default label
             if (!IsLockedOut() && reportButtonText != null)
             {
                 reportButtonText.text = defaultButtonLabel;
@@ -174,15 +171,10 @@ public class AnomalyReportController : MonoBehaviour
     {
         for (int i = 0; i < categories.Length; i++)
         {
-            bool isSelected = (i == selectedIndex);
-            Image targetGraphic = categories[i].selectionHighlight != null
-                ? categories[i].selectionHighlight
-                : (categories[i].categoryButton != null ? categories[i].categoryButton.image : null);
+            if (categories[i].categoryButton == null || categories[i].categoryButton.image == null)
+                continue;
 
-            if (targetGraphic != null)
-            {
-                targetGraphic.color = isSelected ? selectedColor : normalColor;
-            }
+            categories[i].categoryButton.image.color = (i == selectedIndex) ? selectedColor : normalColor;
         }
     }
 
