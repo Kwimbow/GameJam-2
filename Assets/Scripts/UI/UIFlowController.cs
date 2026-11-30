@@ -7,6 +7,10 @@ using GameJam.Core;
 
 public class UIFlowController : MonoBehaviour
 {
+    [Header("Core References")]
+    [SerializeField] private GameManager gameManager;
+    [SerializeField] private JumpscareController jumpscareController;
+
     [Header("Panels (Assign CanvasGroups)")]
     [SerializeField] private CanvasGroup mainMenuGroup;
     [SerializeField] private CanvasGroup introGroup;
@@ -15,7 +19,6 @@ public class UIFlowController : MonoBehaviour
     [SerializeField] private CanvasGroup winScreenGroup;
 
     [Header("End State References")]
-    [SerializeField] private JumpscareController jumpscareController;
     [SerializeField] private TMP_Text lossReasonText;
     [SerializeField] private float blueScreenDuration = 4.0f;
     [SerializeField] private float winScreenDuration = 5.0f;
@@ -31,16 +34,23 @@ public class UIFlowController : MonoBehaviour
     [SerializeField] private float bootBlackoutDelay = 0.5f;
 
     [Header("Debug / Testing")]
-    [SerializeField] private bool skipIntroForTesting = true;
+    [SerializeField] private bool skipIntroForTesting = false;
 
     private bool isTransitioningToGameplay = false;
+    private bool hasStartedShift = false;
     private bool isEndingMatch = false;
 
     private void OnEnable()
     {
         if (jumpscareController != null)
         {
+            jumpscareController.OnJumpscareStarted += HandleJumpscareStarted;
             jumpscareController.OnJumpscareFinished += HandleJumpscareFinished;
+        }
+
+        if (gameManager != null)
+        {
+            gameManager.OnGameWon += HandleGameWon;
         }
     }
 
@@ -48,7 +58,13 @@ public class UIFlowController : MonoBehaviour
     {
         if (jumpscareController != null)
         {
+            jumpscareController.OnJumpscareStarted -= HandleJumpscareStarted;
             jumpscareController.OnJumpscareFinished -= HandleJumpscareFinished;
+        }
+
+        if (gameManager != null)
+        {
+            gameManager.OnGameWon -= HandleGameWon;
         }
     }
 
@@ -72,6 +88,7 @@ public class UIFlowController : MonoBehaviour
             SetPanelInstant(mainMenuGroup, false);
             SetPanelInstant(introGroup, false);
             SetPanelInstant(gameplayUIGroup, true);
+            StartShiftOnce();
         }
         else
         {
@@ -90,8 +107,13 @@ public class UIFlowController : MonoBehaviour
     public void OnStartClicked()
     {
         isTransitioningToGameplay = false;
+        hasStartedShift = false;
         isEndingMatch = false;
         startButton.interactable = false;
+
+        if (jumpscareController != null)
+            jumpscareController.ResetVisual();
+
         StartCoroutine(BootSequenceRoutine());
     }
 
@@ -121,6 +143,29 @@ public class UIFlowController : MonoBehaviour
 
         SetPanelInstant(introGroup, false);
         SetPanelInstant(gameplayUIGroup, true);
+        StartShiftOnce();
+    }
+
+    private void StartShiftOnce()
+    {
+        if (hasStartedShift) return;
+        hasStartedShift = true;
+
+        if (gameManager != null)
+        {
+            gameManager.StartGame();
+        }
+    }
+
+    private void HandleGameWon(int reportedCount, int requiredQuota)
+    {
+        TriggerWin();
+    }
+
+    private void HandleJumpscareStarted(string lossReason)
+    {
+        // Hide gameplay HUD immediately when jumpscare begins
+        SetPanelInstant(gameplayUIGroup, false);
     }
 
     private void HandleJumpscareFinished(string lossReason)
@@ -161,6 +206,12 @@ public class UIFlowController : MonoBehaviour
         yield return new WaitForSecondsRealtime(delay);
 
         Time.timeScale = 1f;
+        hasStartedShift = false;
+
+        if (jumpscareController != null)
+        {
+            jumpscareController.ResetVisual();
+        }
 
         SetPanelInstant(blueBackdropGroup, false);
         SetPanelInstant(winScreenGroup, false);

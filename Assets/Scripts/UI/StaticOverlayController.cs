@@ -8,6 +8,9 @@ public class StaticOverlayController : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private SecurityCameraRig cameraRig;
+    [SerializeField] private MaintenanceController maintenanceController;
+    [SerializeField] private ThreatLevelUI threatLevelUI;
+    [SerializeField] private GameObject threatOfflineIndicator; // Optional "ERR // OFFLINE" label
 
     [Header("UV Scrolling")]
     [SerializeField] private Vector2 scrollSpeed = new Vector2(12f, 8f);
@@ -20,6 +23,10 @@ public class StaticOverlayController : MonoBehaviour
     [Header("Switch Burst Timing")]
     [SerializeField] private float burstDuration = 0.22f;
 
+    [Header("Sabotage View Blocker")]
+    [Tooltip("Optional dark/black UI Image behind the static RawImage so semi-transparent static textures still block 100% of the camera view.")]
+    [SerializeField] private GameObject blackoutBacking;
+
     private RawImage staticImage;
     private Rect uvRect;
     private Coroutine burstRoutine;
@@ -28,9 +35,12 @@ public class StaticOverlayController : MonoBehaviour
     private void Awake()
     {
         staticImage = GetComponent<RawImage>();
-        staticImage.raycastTarget = false; // Never block clicks to HUD/malware
+        staticImage.raycastTarget = false;
         uvRect = staticImage.uvRect;
         SetAlpha(baselineAlpha);
+
+        if (threatOfflineIndicator != null)
+            threatOfflineIndicator.SetActive(false);
     }
 
     private void OnEnable()
@@ -38,6 +48,15 @@ public class StaticOverlayController : MonoBehaviour
         if (cameraRig != null)
         {
             cameraRig.OnCameraChanged += HandleCameraChanged;
+        }
+
+        if (maintenanceController != null)
+        {
+            maintenanceController.OnSubsystemStateChanged += HandleSubsystemStateChanged;
+
+            // Sync immediately in case a subsystem is already down
+            HandleSubsystemStateChanged(MaintenanceController.MaintenanceSubsystem.Camera, maintenanceController.IsCameraDown);
+            HandleSubsystemStateChanged(MaintenanceController.MaintenanceSubsystem.Audio, maintenanceController.IsAudioDown);
         }
     }
 
@@ -47,14 +66,37 @@ public class StaticOverlayController : MonoBehaviour
         {
             cameraRig.OnCameraChanged -= HandleCameraChanged;
         }
+
+        if (maintenanceController != null)
+        {
+            maintenanceController.OnSubsystemStateChanged -= HandleSubsystemStateChanged;
+        }
     }
 
     private void Update()
     {
-        // Scroll UVs for animated CRT noise
         uvRect.x = (uvRect.x + scrollSpeed.x * Time.unscaledDeltaTime) % 1f;
         uvRect.y = (uvRect.y + scrollSpeed.y * Time.unscaledDeltaTime) % 1f;
         staticImage.uvRect = uvRect;
+    }
+
+    private void HandleSubsystemStateChanged(MaintenanceController.MaintenanceSubsystem subsystem, bool isDown)
+    {
+        if (subsystem == MaintenanceController.MaintenanceSubsystem.Camera)
+        {
+            SetVideoSabotaged(isDown);
+
+            if (threatLevelUI != null)
+                threatLevelUI.gameObject.SetActive(!isDown);
+
+            if (threatOfflineIndicator != null)
+                threatOfflineIndicator.SetActive(isDown);
+        }
+        else if (subsystem == MaintenanceController.MaintenanceSubsystem.Audio)
+        {
+            if (cameraRig != null)
+                cameraRig.SetAudioSabotaged(isDown);
+        }
     }
 
     private void HandleCameraChanged(int roomIndex, RoomController selectedRoom)
@@ -63,9 +105,6 @@ public class StaticOverlayController : MonoBehaviour
         TriggerStaticBurst(burstDuration);
     }
 
-    /// <summary>
-    /// Briefly spikes static opacity (e.g., when switching cameras or when an entity moves).
-    /// </summary>
     public void TriggerStaticBurst(float duration = -1f)
     {
         if (isVideoSabotaged) return;
@@ -80,9 +119,6 @@ public class StaticOverlayController : MonoBehaviour
         burstRoutine = StartCoroutine(BurstCoroutine(actualDuration));
     }
 
-    /// <summary>
-    /// Called by the maintenance/sabotage system when camera video goes offline.
-    /// </summary>
     public void SetVideoSabotaged(bool sabotaged)
     {
         isVideoSabotaged = sabotaged;
@@ -91,6 +127,11 @@ public class StaticOverlayController : MonoBehaviour
         {
             StopCoroutine(burstRoutine);
             burstRoutine = null;
+        }
+
+        if (blackoutBacking != null)
+        {
+            blackoutBacking.SetActive(isVideoSabotaged);
         }
 
         SetAlpha(isVideoSabotaged ? sabotagedAlpha : baselineAlpha);

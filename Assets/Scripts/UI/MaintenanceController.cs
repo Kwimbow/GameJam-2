@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GameJam.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,6 +13,9 @@ public class MaintenanceController : MonoBehaviour
         Audio = 0,
         Camera = 1
     }
+
+    [Header("Optional Core Reference (For Auto-Sabotage During Shift)")]
+    [SerializeField] private GameManager gameManager;
 
     [Header("Reboot Action Button")]
     [SerializeField] private Button rebootSystemButton;
@@ -28,7 +32,12 @@ public class MaintenanceController : MonoBehaviour
     [SerializeField] private GameObject cameraErrorSign;
 
     [Header("Timing")]
-    [SerializeField] private float rebootDurationSeconds = 2.0f;
+    [SerializeField] private float rebootDurationSeconds = 3.0f;
+
+    [Header("Gameplay Sabotage Timer")]
+    [SerializeField] private bool enableAutoSabotage = true;
+    [SerializeField] private float minSabotageInterval = 35f;
+    [SerializeField] private float maxSabotageInterval = 55f;
 
     public event Action<MaintenanceSubsystem, bool> OnSubsystemStateChanged;
 
@@ -37,6 +46,7 @@ public class MaintenanceController : MonoBehaviour
     private int selectedIndex = -1;
     private bool isRebooting = false;
     private readonly bool[] isSystemDown = new bool[2];
+    private float nextSabotageTimer;
 
     public bool IsAudioDown => isSystemDown[(int)MaintenanceSubsystem.Audio];
     public bool IsCameraDown => isSystemDown[(int)MaintenanceSubsystem.Camera];
@@ -53,6 +63,22 @@ public class MaintenanceController : MonoBehaviour
         }
     }
 
+    private void OnEnable()
+    {
+        if (gameManager != null)
+        {
+            gameManager.OnGameStateChanged += HandleGameStateChanged;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (gameManager != null)
+        {
+            gameManager.OnGameStateChanged -= HandleGameStateChanged;
+        }
+    }
+
     private void Start()
     {
         if (audioRebootButton != null)
@@ -64,6 +90,7 @@ public class MaintenanceController : MonoBehaviour
         if (rebootSystemButton != null)
             rebootSystemButton.onClick.AddListener(OnRebootSystemClicked);
 
+        ResetSabotageTimer();
         UpdateButtonState();
     }
 
@@ -79,6 +106,57 @@ public class MaintenanceController : MonoBehaviour
         }
 
         UpdateButtonState();
+        TickAutoSabotage();
+    }
+
+    private void TickAutoSabotage()
+    {
+        if (!enableAutoSabotage) return;
+        if (gameManager != null && gameManager.CurrentState != GameState.Playing) return;
+
+        // Only count down if at least one subsystem is still operational
+        if (IsAudioDown && IsCameraDown) return;
+
+        nextSabotageTimer -= Time.deltaTime;
+        if (nextSabotageTimer <= 0f)
+        {
+            TriggerRandomSubsystemFailure();
+            ResetSabotageTimer();
+        }
+    }
+
+    private void TriggerRandomSubsystemFailure()
+    {
+        if (!IsAudioDown && !IsCameraDown)
+        {
+            MaintenanceSubsystem pick = UnityEngine.Random.value < 0.5f
+                ? MaintenanceSubsystem.Audio
+                : MaintenanceSubsystem.Camera;
+            SetSubsystemDown(pick, true);
+        }
+        else if (!IsAudioDown)
+        {
+            SetSubsystemDown(MaintenanceSubsystem.Audio, true);
+        }
+        else if (!IsCameraDown)
+        {
+            SetSubsystemDown(MaintenanceSubsystem.Camera, true);
+        }
+    }
+
+    private void ResetSabotageTimer()
+    {
+        nextSabotageTimer = UnityEngine.Random.Range(minSabotageInterval, maxSabotageInterval);
+    }
+
+    private void HandleGameStateChanged(GameState newState)
+    {
+        if (newState == GameState.Playing)
+        {
+            SetSubsystemDown(MaintenanceSubsystem.Audio, false);
+            SetSubsystemDown(MaintenanceSubsystem.Camera, false);
+            ResetSabotageTimer();
+        }
     }
 
     public void SelectSubsystem(int index)
