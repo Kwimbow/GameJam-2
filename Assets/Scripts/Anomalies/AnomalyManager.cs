@@ -95,16 +95,7 @@ namespace GameJam.Anomalies
         public void StartSpawning()
         {
             StopSpawning();
-
-            for (int i = activeAnomalies.Count - 1; i >= 0; i--)
-            {
-                if (activeAnomalies[i] != null && activeAnomalies[i].IsActive)
-                {
-                    activeAnomalies[i].Resolve();
-                }
-            }
-
-            activeAnomalies.Clear();
+            ResolveActiveAnomaliesInternal(notifyThreatState: false);
 
             if (allAnomalies.Count == 0)
             {
@@ -144,6 +135,14 @@ namespace GameJam.Anomalies
             }
 
             IsReportLockedOut = false;
+        }
+
+        /// <summary>
+        /// Resolves all currently active anomalies, clears active tracking, and refreshes threat state.
+        /// </summary>
+        public void ResolveAllActiveAnomalies()
+        {
+            ResolveActiveAnomaliesInternal(notifyThreatState: true);
         }
 
         /// <summary>
@@ -364,6 +363,30 @@ namespace GameJam.Anomalies
             if (notifyCancellation)
             {
                 OnCriticalWarningCancelled?.Invoke();
+            }
+        }
+
+        private void ResolveActiveAnomaliesInternal(bool notifyThreatState)
+        {
+            bool hadActiveEntries = activeAnomalies.Count > 0;
+
+            for (int i = activeAnomalies.Count - 1; i >= 0; i--)
+            {
+                AnomalyBase anomaly = activeAnomalies[i];
+                if (anomaly != null && anomaly.IsActive)
+                {
+                    anomaly.Resolve();
+                }
+            }
+
+            if (hadActiveEntries)
+            {
+                activeAnomalies.Clear();
+            }
+
+            if (notifyThreatState && (hadActiveEntries || CurrentThreatLevel != ThreatLevel.Low))
+            {
+                UpdateThreatState();
             }
         }
 
