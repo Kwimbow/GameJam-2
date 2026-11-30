@@ -63392,7 +63392,7 @@ Camera:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3751528358362244665}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_ClearFlags: 1
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
@@ -63443,7 +63443,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3751528358362244665}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!114 &3362303623892510140
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -122558,13 +122558,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7964713493167930379}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.992332, z: -0.12360149, w: 0}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.013134403, y: 0.9867133, z: -0.12290165, w: 0.10544928}
+  m_LocalPosition: {x: -1.231, y: 0.356, z: -0.2641561}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3934751040895768630}
-  m_LocalEulerAnglesHint: {x: 14.2, y: 180, z: 0}
+  m_LocalEulerAnglesHint: {x: 14.2, y: 167.8, z: 0}
 --- !u!1 &7982836229851475761
 GameObject:
   m_ObjectHideFlags: 0
