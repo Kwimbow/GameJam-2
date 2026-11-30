@@ -19,6 +19,9 @@ public class StaticOverlayController : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float baselineAlpha = 0.08f;
     [Range(0f, 1f)] [SerializeField] private float switchBurstAlpha = 0.85f;
     [Range(0f, 1f)] [SerializeField] private float sabotagedAlpha = 1.0f;
+    [Range(0f, 1f)] [SerializeField] private float spawnStaticAlpha = 0.95f;
+    [Range(0f, 1f)] [SerializeField] private float purgeWipeAlpha = 1.0f;
+    [Range(0f, 1f)] [SerializeField] private float subtleGlitchAlpha = 0.35f;
 
     [Header("Switch Burst Timing")]
     [SerializeField] private float burstDuration = 0.22f;
@@ -105,18 +108,34 @@ public class StaticOverlayController : MonoBehaviour
         TriggerStaticBurst(burstDuration);
     }
 
-    public void TriggerStaticBurst(float duration = -1f)
+    public void PlaySpawnStatic(float duration = 1.5f)
+    {
+        TriggerStaticBurst(duration > 0f ? duration : 1.5f, spawnStaticAlpha);
+    }
+
+    public void PlayPurgeStatic(float duration = 1.0f)
+    {
+        TriggerStaticBurst(duration > 0f ? duration : 1.0f, purgeWipeAlpha);
+    }
+
+    public void PlaySubtleGlitch(float duration = 0.25f)
+    {
+        TriggerStaticBurst(duration > 0f ? duration : 0.25f, subtleGlitchAlpha);
+    }
+
+    public void TriggerStaticBurst(float duration = -1f, float peakAlpha = -1f)
     {
         if (isVideoSabotaged) return;
 
         float actualDuration = duration > 0f ? duration : burstDuration;
+        float actualAlpha = peakAlpha >= 0f ? peakAlpha : switchBurstAlpha;
 
         if (burstRoutine != null)
         {
             StopCoroutine(burstRoutine);
         }
 
-        burstRoutine = StartCoroutine(BurstCoroutine(actualDuration));
+        burstRoutine = StartCoroutine(BurstCoroutine(actualDuration, actualAlpha));
     }
 
     public void SetVideoSabotaged(bool sabotaged)
@@ -137,16 +156,16 @@ public class StaticOverlayController : MonoBehaviour
         SetAlpha(isVideoSabotaged ? sabotagedAlpha : baselineAlpha);
     }
 
-    private IEnumerator BurstCoroutine(float duration)
+    private IEnumerator BurstCoroutine(float duration, float peakAlpha)
     {
-        SetAlpha(switchBurstAlpha);
+        SetAlpha(peakAlpha);
 
         float elapsed = 0f;
         while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-            SetAlpha(Mathf.Lerp(switchBurstAlpha, baselineAlpha, t));
+            SetAlpha(Mathf.Lerp(peakAlpha, baselineAlpha, t));
             yield return null;
         }
 
