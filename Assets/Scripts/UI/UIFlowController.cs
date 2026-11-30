@@ -13,15 +13,21 @@ public class UIFlowController : MonoBehaviour
 
     [Header("Panels (Assign CanvasGroups)")]
     [SerializeField] private CanvasGroup mainMenuGroup;
+    [SerializeField] private CanvasGroup blackBackdropGroup;
     [SerializeField] private CanvasGroup introGroup;
     [SerializeField] private CanvasGroup gameplayUIGroup;
     [SerializeField] private CanvasGroup blueBackdropGroup;
     [SerializeField] private CanvasGroup winScreenGroup;
 
+    [Header("Win Screen Audio")]
+    [SerializeField] private AudioSource winAudioSource;
+    [SerializeField] private AudioClip winAudioClip;
+
     [Header("End State References")]
     [SerializeField] private TMP_Text lossReasonText;
     [SerializeField] private float blueScreenDuration = 4.0f;
-    [SerializeField] private float winScreenDuration = 5.0f;
+    [Tooltip("Fallback duration if no Win Audio Clip is assigned.")]
+    [SerializeField] private float winScreenFallbackDuration = 5.0f;
 
     [Header("Video Setup")]
     [SerializeField] private VideoPlayer introVideoPlayer;
@@ -66,6 +72,8 @@ public class UIFlowController : MonoBehaviour
         {
             gameManager.OnGameWon -= HandleGameWon;
         }
+
+        StopWinAudio();
     }
 
     private void Start()
@@ -80,6 +88,7 @@ public class UIFlowController : MonoBehaviour
             introVideoPlayer.loopPointReached += OnIntroVideoFinished;
         }
 
+        SetPanelInstant(blackBackdropGroup, false);
         SetPanelInstant(blueBackdropGroup, false);
         SetPanelInstant(winScreenGroup, false);
 
@@ -120,6 +129,7 @@ public class UIFlowController : MonoBehaviour
     private IEnumerator BootSequenceRoutine()
     {
         SetPanelInstant(mainMenuGroup, false);
+        SetPanelInstant(blackBackdropGroup, true);
 
         if (introVideoPlayer != null)
         {
@@ -142,6 +152,7 @@ public class UIFlowController : MonoBehaviour
         isTransitioningToGameplay = true;
 
         SetPanelInstant(introGroup, false);
+        SetPanelInstant(blackBackdropGroup, false);
         SetPanelInstant(gameplayUIGroup, true);
         StartShiftOnce();
     }
@@ -198,21 +209,51 @@ public class UIFlowController : MonoBehaviour
         SetPanelInstant(gameplayUIGroup, false);
         SetPanelInstant(winScreenGroup, true);
 
-        StartCoroutine(ReturnToMainMenuAfterDelay(winScreenDuration));
+        StartCoroutine(WinSequenceRoutine());
+    }
+
+    private IEnumerator WinSequenceRoutine()
+    {
+        if (winAudioSource != null && winAudioClip != null)
+        {
+            winAudioSource.Stop();
+            winAudioSource.loop = false;
+            winAudioSource.clip = winAudioClip;
+            winAudioSource.Play();
+
+            // Wait until the clip finishes playing (uses unscaled time so Time.timeScale doesn't stall it)
+            yield return new WaitForSecondsRealtime(winAudioClip.length);
+            while (winAudioSource != null && winAudioSource.isPlaying)
+            {
+                yield return null;
+            }
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(winScreenFallbackDuration);
+        }
+
+        ResetToMainMenu();
     }
 
     private IEnumerator ReturnToMainMenuAfterDelay(float delay)
     {
         yield return new WaitForSecondsRealtime(delay);
+        ResetToMainMenu();
+    }
 
+    private void ResetToMainMenu()
+    {
         Time.timeScale = 1f;
         hasStartedShift = false;
+        StopWinAudio();
 
         if (jumpscareController != null)
         {
             jumpscareController.ResetVisual();
         }
 
+        SetPanelInstant(blackBackdropGroup, false);
         SetPanelInstant(blueBackdropGroup, false);
         SetPanelInstant(winScreenGroup, false);
         SetPanelInstant(gameplayUIGroup, false);
@@ -224,6 +265,15 @@ public class UIFlowController : MonoBehaviour
         }
 
         SetPanelInstant(mainMenuGroup, true);
+    }
+
+    private void StopWinAudio()
+    {
+        if (winAudioSource != null && winAudioSource.clip == winAudioClip)
+        {
+            winAudioSource.Stop();
+            winAudioSource.clip = null;
+        }
     }
 
     public void OnQuitClicked()
