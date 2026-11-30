@@ -184,6 +184,7 @@ namespace GameJam.Core
             if (anomalyManager != null)
             {
                 anomalyManager.StopSpawning();
+                anomalyManager.ResolveAllActiveAnomalies();
             }
         }
 

@@ -10,6 +10,7 @@ public class UIFlowController : MonoBehaviour
     [Header("Core References")]
     [SerializeField] private GameManager gameManager;
     [SerializeField] private JumpscareController jumpscareController;
+    [SerializeField] private MalwareSpawner malwareSpawner;
 
     [Header("Panels (Assign CanvasGroups)")]
     [SerializeField] private CanvasGroup mainMenuGroup;
@@ -50,12 +51,15 @@ public class UIFlowController : MonoBehaviour
     {
         if (jumpscareController != null)
         {
+            jumpscareController.OnJumpscareStarted -= HandleJumpscareStarted;
             jumpscareController.OnJumpscareStarted += HandleJumpscareStarted;
+            jumpscareController.OnJumpscareFinished -= HandleJumpscareFinished;
             jumpscareController.OnJumpscareFinished += HandleJumpscareFinished;
         }
 
         if (gameManager != null)
         {
+            gameManager.OnGameWon -= HandleGameWon;
             gameManager.OnGameWon += HandleGameWon;
         }
     }
@@ -78,13 +82,17 @@ public class UIFlowController : MonoBehaviour
 
     private void Start()
     {
-        startButton.onClick.AddListener(OnStartClicked);
-        quitButton.onClick.AddListener(OnQuitClicked);
+        if (startButton != null)
+            startButton.onClick.AddListener(OnStartClicked);
+
+        if (quitButton != null)
+            quitButton.onClick.AddListener(OnQuitClicked);
 
         if (introVideoPlayer != null)
         {
             introVideoPlayer.playOnAwake = false;
             introVideoPlayer.isLooping = false;
+            introVideoPlayer.loopPointReached -= OnIntroVideoFinished;
             introVideoPlayer.loopPointReached += OnIntroVideoFinished;
         }
 
@@ -101,6 +109,8 @@ public class UIFlowController : MonoBehaviour
         }
         else
         {
+            malwareSpawner?.StopSpawning();
+            malwareSpawner?.ClearAllPopups();
             SetPanelInstant(mainMenuGroup, true);
             SetPanelInstant(introGroup, false);
             SetPanelInstant(gameplayUIGroup, false);
@@ -118,7 +128,12 @@ public class UIFlowController : MonoBehaviour
         isTransitioningToGameplay = false;
         hasStartedShift = false;
         isEndingMatch = false;
-        startButton.interactable = false;
+
+        if (startButton != null)
+            startButton.interactable = false;
+
+        malwareSpawner?.StopSpawning();
+        malwareSpawner?.ClearAllPopups();
 
         if (jumpscareController != null)
             jumpscareController.ResetVisual();
@@ -133,6 +148,7 @@ public class UIFlowController : MonoBehaviour
 
         if (introVideoPlayer != null)
         {
+            introVideoPlayer.Stop();
             introVideoPlayer.Prepare();
             while (!introVideoPlayer.isPrepared)
                 yield return null;
@@ -151,6 +167,9 @@ public class UIFlowController : MonoBehaviour
         if (isTransitioningToGameplay) return;
         isTransitioningToGameplay = true;
 
+        if (introVideoPlayer != null)
+            introVideoPlayer.Stop();
+
         SetPanelInstant(introGroup, false);
         SetPanelInstant(blackBackdropGroup, false);
         SetPanelInstant(gameplayUIGroup, true);
@@ -162,10 +181,14 @@ public class UIFlowController : MonoBehaviour
         if (hasStartedShift) return;
         hasStartedShift = true;
 
+        malwareSpawner?.ClearAllPopups();
+
         if (gameManager != null)
         {
             gameManager.StartGame();
         }
+
+        malwareSpawner?.StartSpawning();
     }
 
     private void HandleGameWon(int reportedCount, int requiredQuota)
@@ -175,7 +198,9 @@ public class UIFlowController : MonoBehaviour
 
     private void HandleJumpscareStarted(string lossReason)
     {
-        // Hide gameplay HUD immediately when jumpscare begins
+        // Hide gameplay HUD and clear active malware immediately when jumpscare begins
+        malwareSpawner?.StopSpawning();
+        malwareSpawner?.ClearAllPopups();
         SetPanelInstant(gameplayUIGroup, false);
     }
 
@@ -206,6 +231,8 @@ public class UIFlowController : MonoBehaviour
         if (isEndingMatch) return;
         isEndingMatch = true;
 
+        malwareSpawner?.StopSpawning();
+        malwareSpawner?.ClearAllPopups();
         SetPanelInstant(gameplayUIGroup, false);
         SetPanelInstant(winScreenGroup, true);
 
@@ -245,8 +272,18 @@ public class UIFlowController : MonoBehaviour
     private void ResetToMainMenu()
     {
         Time.timeScale = 1f;
+        isTransitioningToGameplay = false;
         hasStartedShift = false;
+        isEndingMatch = false;
         StopWinAudio();
+
+        if (introVideoPlayer != null)
+        {
+            introVideoPlayer.Stop();
+        }
+
+        malwareSpawner?.StopSpawning();
+        malwareSpawner?.ClearAllPopups();
 
         if (jumpscareController != null)
         {

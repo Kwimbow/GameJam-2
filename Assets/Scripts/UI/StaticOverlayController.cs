@@ -1,4 +1,5 @@
 using System.Collections;
+using GameJam.Anomalies;
 using UnityEngine;
 using UnityEngine.UI;
 using GameJam.CameraSystem;
@@ -7,6 +8,7 @@ using GameJam.CameraSystem;
 public class StaticOverlayController : MonoBehaviour
 {
     [Header("References")]
+    [SerializeField] private AnomalyManager anomalyManager;
     [SerializeField] private SecurityCameraRig cameraRig;
     [SerializeField] private MaintenanceController maintenanceController;
     [SerializeField] private ThreatLevelUI threatLevelUI;
@@ -54,13 +56,23 @@ public class StaticOverlayController : MonoBehaviour
 
     private void OnEnable()
     {
+        if (anomalyManager != null)
+        {
+            anomalyManager.OnAnomalySpawned -= HandleAnomalySpawned;
+            anomalyManager.OnAnomalySpawned += HandleAnomalySpawned;
+            anomalyManager.OnReportSucceeded -= HandleReportSucceeded;
+            anomalyManager.OnReportSucceeded += HandleReportSucceeded;
+        }
+
         if (cameraRig != null)
         {
+            cameraRig.OnCameraChanged -= HandleCameraChanged;
             cameraRig.OnCameraChanged += HandleCameraChanged;
         }
 
         if (maintenanceController != null)
         {
+            maintenanceController.OnSubsystemStateChanged -= HandleSubsystemStateChanged;
             maintenanceController.OnSubsystemStateChanged += HandleSubsystemStateChanged;
 
             // Sync immediately in case a subsystem is already down
@@ -71,6 +83,12 @@ public class StaticOverlayController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (anomalyManager != null)
+        {
+            anomalyManager.OnAnomalySpawned -= HandleAnomalySpawned;
+            anomalyManager.OnReportSucceeded -= HandleReportSucceeded;
+        }
+
         if (cameraRig != null)
         {
             cameraRig.OnCameraChanged -= HandleCameraChanged;
@@ -80,6 +98,19 @@ public class StaticOverlayController : MonoBehaviour
         {
             maintenanceController.OnSubsystemStateChanged -= HandleSubsystemStateChanged;
         }
+
+        if (burstRoutine != null)
+        {
+            StopCoroutine(burstRoutine);
+            burstRoutine = null;
+        }
+
+        isVideoSabotaged = false;
+        if (blackoutBacking != null)
+            blackoutBacking.SetActive(false);
+
+        UpdateSabotageLoopAudio(false);
+        SetAlpha(baselineAlpha);
     }
 
     private void Update()
@@ -112,6 +143,23 @@ public class StaticOverlayController : MonoBehaviour
     {
         if (isVideoSabotaged) return;
         TriggerStaticBurst(burstDuration, switchBurstAlpha);
+    }
+
+    private void HandleAnomalySpawned(AnomalyBase anomaly, bool isViewedRoom)
+    {
+        if (isViewedRoom)
+        {
+            PlaySpawnStatic(1.5f);
+        }
+        else
+        {
+            PlaySubtleGlitch(0.3f);
+        }
+    }
+
+    private void HandleReportSucceeded(AnomalyBase anomaly)
+    {
+        PlayPurgeStatic(1.0f);
     }
 
     public void PlaySpawnStatic(float duration = 1.5f)

@@ -16,6 +16,7 @@ public class MaintenanceController : MonoBehaviour
 
     [Header("Optional Core Reference (For Auto-Sabotage During Shift)")]
     [SerializeField] private GameManager gameManager;
+    [SerializeField] private TimeManager timeManager;
 
     [Header("Reboot Action Button")]
     [SerializeField] private Button rebootSystemButton;
@@ -72,6 +73,7 @@ public class MaintenanceController : MonoBehaviour
     {
         if (gameManager != null)
         {
+            gameManager.OnGameStateChanged -= HandleGameStateChanged;
             gameManager.OnGameStateChanged += HandleGameStateChanged;
         }
     }
@@ -82,6 +84,15 @@ public class MaintenanceController : MonoBehaviour
         {
             gameManager.OnGameStateChanged -= HandleGameStateChanged;
         }
+
+        isRebooting = false;
+        selectedIndex = -1;
+        if (rebootSystemButtonText != null)
+            rebootSystemButtonText.text = defaultButtonLabel;
+
+        SetSubsystemDown(MaintenanceSubsystem.Audio, false);
+        SetSubsystemDown(MaintenanceSubsystem.Camera, false);
+        UpdateButtonState();
     }
 
     private void Start()
@@ -117,6 +128,7 @@ public class MaintenanceController : MonoBehaviour
     private void TickAutoSabotage()
     {
         if (!enableAutoSabotage) return;
+        if (timeManager != null && !timeManager.IsRunning) return;
         if (gameManager != null && gameManager.CurrentState != GameState.Playing) return;
 
         // Only count down if at least one subsystem is still operational
