@@ -35,6 +35,11 @@ public class AnomalyReportController : MonoBehaviour
     [Tooltip("Visual transmission delay before calling AnomalyManager.SubmitReport().")]
     [SerializeField] private float reportTransmissionSeconds = 1.0f;
 
+    [Header("Report Audio SFX")]
+    [SerializeField] private AudioSource reportAudioSource;
+    [SerializeField] private AudioClip reportSubmitClip;   // Plays when clicking Report
+    [SerializeField] private AudioClip hardwareJamBuzzClip;  // Plays when report fails / jams
+
     private int selectedIndex = -1;
     private bool isTransmitting = false;
     private Coroutine jamVisualCoroutine;
@@ -95,6 +100,10 @@ public class AnomalyReportController : MonoBehaviour
         if (isTransmitting || IsLockedOut() || selectedIndex < 0) return;
 
         AnomalyType chosenType = categories[selectedIndex].anomalyType;
+        
+        if (reportAudioSource != null && reportSubmitClip != null)
+            reportAudioSource.PlayOneShot(reportSubmitClip);
+        
         StartCoroutine(SubmitReportRoutine(chosenType));
     }
 
@@ -135,6 +144,9 @@ public class AnomalyReportController : MonoBehaviour
 
     private void HandleReportFailed(float lockoutSeconds, ReportFailureReason reason)
     {
+        if (reportAudioSource != null && hardwareJamBuzzClip != null)
+            reportAudioSource.PlayOneShot(hardwareJamBuzzClip);
+
         if (lockoutSeconds <= 0f) return;
 
         if (jamVisualCoroutine != null)

@@ -39,6 +39,11 @@ public class MaintenanceController : MonoBehaviour
     [SerializeField] private float minSabotageInterval = 35f;
     [SerializeField] private float maxSabotageInterval = 55f;
 
+    [Header("Reboot Audio SFX")]
+    [SerializeField] private AudioSource rebootAudioSource;
+    [SerializeField] private AudioClip rebootStartClip;      // Plays when clicking Reboot
+    [SerializeField] private AudioClip rebootCompleteClip;   // Plays when the 3s reboot finishes
+
     public event Action<MaintenanceSubsystem, bool> OnSubsystemStateChanged;
 
     private Button[] buttons;
@@ -179,6 +184,9 @@ public class MaintenanceController : MonoBehaviour
         isRebooting = true;
         UpdateButtonState();
 
+        if (rebootAudioSource != null && rebootStartClip != null)
+            rebootAudioSource.PlayOneShot(rebootStartClip);
+
         if (rebootSystemButtonText != null)
             rebootSystemButtonText.text = rebootingLabel;
 
@@ -186,6 +194,9 @@ public class MaintenanceController : MonoBehaviour
             yield return new WaitForSecondsRealtime(rebootDurationSeconds);
 
         SetSubsystemDown((MaintenanceSubsystem)index, false);
+
+        if (rebootAudioSource != null && rebootCompleteClip != null)
+            rebootAudioSource.PlayOneShot(rebootCompleteClip);
 
         isRebooting = false;
         selectedIndex = -1;
