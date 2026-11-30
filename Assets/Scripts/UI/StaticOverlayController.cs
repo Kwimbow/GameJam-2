@@ -18,10 +18,10 @@ public class StaticOverlayController : MonoBehaviour
     [Header("Opacity States (0 to 1)")]
     [Range(0f, 1f)] [SerializeField] private float baselineAlpha = 0.08f;
     [Range(0f, 1f)] [SerializeField] private float switchBurstAlpha = 0.85f;
-    [Range(0f, 1f)] [SerializeField] private float sabotagedAlpha = 1.0f;
     [Range(0f, 1f)] [SerializeField] private float spawnStaticAlpha = 0.95f;
     [Range(0f, 1f)] [SerializeField] private float purgeWipeAlpha = 1.0f;
     [Range(0f, 1f)] [SerializeField] private float subtleGlitchAlpha = 0.35f;
+    [Range(0f, 1f)] [SerializeField] private float sabotagedAlpha = 1.0f;
 
     [Header("Switch Burst Timing")]
     [SerializeField] private float burstDuration = 0.22f;
@@ -29,6 +29,12 @@ public class StaticOverlayController : MonoBehaviour
     [Header("Sabotage View Blocker")]
     [Tooltip("Optional dark/black UI Image behind the static RawImage so semi-transparent static textures still block 100% of the camera view.")]
     [SerializeField] private GameObject blackoutBacking;
+
+    [Header("Static Audio SFX")]
+    [SerializeField] private AudioSource staticAudioSource;
+    [SerializeField] private AudioClip burstStaticClip;       // Camera switch / spawn / purge static burst
+    [SerializeField] private AudioClip subtleGlitchClip;      // Optional brief tick for off-camera spawn (falls back to burstStaticClip)
+    [SerializeField] private AudioClip sabotageLoopClip;      // Continuous static loop while camera system is down
 
     private RawImage staticImage;
     private Rect uvRect;
@@ -105,7 +111,7 @@ public class StaticOverlayController : MonoBehaviour
     private void HandleCameraChanged(int roomIndex, RoomController selectedRoom)
     {
         if (isVideoSabotaged) return;
-        TriggerStaticBurst(burstDuration);
+        TriggerStaticBurst(burstDuration, switchBurstAlpha);
     }
 
     public void PlaySpawnStatic(float duration = 1.5f)
@@ -120,15 +126,22 @@ public class StaticOverlayController : MonoBehaviour
 
     public void PlaySubtleGlitch(float duration = 0.25f)
     {
-        TriggerStaticBurst(duration > 0f ? duration : 0.25f, subtleGlitchAlpha);
+        AudioClip clipToPlay = subtleGlitchClip != null ? subtleGlitchClip : burstStaticClip;
+        TriggerStaticBurst(duration > 0f ? duration : 0.25f, subtleGlitchAlpha, clipToPlay);
     }
 
-    public void TriggerStaticBurst(float duration = -1f, float peakAlpha = -1f)
+    public void TriggerStaticBurst(float duration = -1f, float peakAlpha = -1f, AudioClip overrideClip = null)
     {
         if (isVideoSabotaged) return;
 
         float actualDuration = duration > 0f ? duration : burstDuration;
         float actualAlpha = peakAlpha >= 0f ? peakAlpha : switchBurstAlpha;
+
+        AudioClip clipToPlay = overrideClip != null ? overrideClip : burstStaticClip;
+        if (staticAudioSource != null && clipToPlay != null)
+        {
+            staticAudioSource.PlayOneShot(clipToPlay);
+        }
 
         if (burstRoutine != null)
         {
@@ -153,7 +166,29 @@ public class StaticOverlayController : MonoBehaviour
             blackoutBacking.SetActive(isVideoSabotaged);
         }
 
+        UpdateSabotageLoopAudio(isVideoSabotaged);
         SetAlpha(isVideoSabotaged ? sabotagedAlpha : baselineAlpha);
+    }
+
+    private void UpdateSabotageLoopAudio(bool shouldLoop)
+    {
+        if (staticAudioSource == null || sabotageLoopClip == null) return;
+
+        if (shouldLoop)
+        {
+            if (staticAudioSource.clip != sabotageLoopClip || !staticAudioSource.isPlaying)
+            {
+                staticAudioSource.clip = sabotageLoopClip;
+                staticAudioSource.loop = true;
+                staticAudioSource.Play();
+            }
+        }
+        else if (staticAudioSource.clip == sabotageLoopClip)
+        {
+            staticAudioSource.Stop();
+            staticAudioSource.loop = false;
+            staticAudioSource.clip = null;
+        }
     }
 
     private IEnumerator BurstCoroutine(float duration, float peakAlpha)
