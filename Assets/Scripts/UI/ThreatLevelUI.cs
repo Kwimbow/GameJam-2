@@ -19,6 +19,12 @@ public class ThreatLevelUI : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float criticalBlinkSpeed = 8f;
 
+    [Header("High Threat Alarm Audio")]
+    [SerializeField] private AudioSource alarmAudioSource;
+    [SerializeField] private AudioClip highThreatAlarmClip;
+    [Tooltip("Minimum active threat bars (out of 4) required to loop the alarm (e.g., 3 or 4).")]
+    [Range(1, 4)] [SerializeField] private int alarmThresholdBars = 3;
+
     private Coroutine blinkCoroutine;
 
     private void OnEnable()
@@ -44,6 +50,7 @@ public class ThreatLevelUI : MonoBehaviour
         }
 
         StopCriticalBlink();
+        StopAlarmLoop();
     }
 
     private void HandleThreatLevelChanged(ThreatLevel level, int activeCount)
@@ -102,6 +109,35 @@ public class ThreatLevelUI : MonoBehaviour
             c.a = Mathf.Lerp(inactiveAlpha, activeAlpha, pulse);
             lastBar.color = c;
             yield return null;
+        }
+    }
+
+    private void UpdateThreatAlarm(int activeBars)
+    {
+        if (alarmAudioSource == null || highThreatAlarmClip == null) return;
+
+        if (activeBars >= alarmThresholdBars)
+        {
+            if (alarmAudioSource.clip != highThreatAlarmClip || !alarmAudioSource.isPlaying)
+            {
+                alarmAudioSource.clip = highThreatAlarmClip;
+                alarmAudioSource.loop = true;
+                alarmAudioSource.Play();
+            }
+        }
+        else
+        {
+            StopAlarmLoop();
+        }
+    }
+
+    private void StopAlarmLoop()
+    {
+        if (alarmAudioSource != null && alarmAudioSource.clip == highThreatAlarmClip)
+        {
+            alarmAudioSource.Stop();
+            alarmAudioSource.loop = false;
+            alarmAudioSource.clip = null;
         }
     }
 }
