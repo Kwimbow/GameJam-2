@@ -1,7 +1,9 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Video;
+using GameJam.Core;
 
 public class UIFlowController : MonoBehaviour
 {
@@ -9,6 +11,14 @@ public class UIFlowController : MonoBehaviour
     [SerializeField] private CanvasGroup mainMenuGroup;
     [SerializeField] private CanvasGroup introGroup;
     [SerializeField] private CanvasGroup gameplayUIGroup;
+    [SerializeField] private CanvasGroup blueBackdropGroup;
+    [SerializeField] private CanvasGroup winScreenGroup;
+
+    [Header("End State References")]
+    [SerializeField] private JumpscareController jumpscareController;
+    [SerializeField] private TMP_Text lossReasonText;
+    [SerializeField] private float blueScreenDuration = 4.0f;
+    [SerializeField] private float winScreenDuration = 5.0f;
 
     [Header("Video Setup")]
     [SerializeField] private VideoPlayer introVideoPlayer;
@@ -18,12 +28,29 @@ public class UIFlowController : MonoBehaviour
     [SerializeField] private Button quitButton;
 
     [Header("Boot Timing")]
-    [SerializeField] private float bootBlackoutDelay = 0.5f; // Brief black screen pause before boot video starts
+    [SerializeField] private float bootBlackoutDelay = 0.5f;
 
     [Header("Debug / Testing")]
     [SerializeField] private bool skipIntroForTesting = true;
 
     private bool isTransitioningToGameplay = false;
+    private bool isEndingMatch = false;
+
+    private void OnEnable()
+    {
+        if (jumpscareController != null)
+        {
+            jumpscareController.OnJumpscareFinished += HandleJumpscareFinished;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (jumpscareController != null)
+        {
+            jumpscareController.OnJumpscareFinished -= HandleJumpscareFinished;
+        }
+    }
 
     private void Start()
     {
@@ -37,16 +64,17 @@ public class UIFlowController : MonoBehaviour
             introVideoPlayer.loopPointReached += OnIntroVideoFinished;
         }
 
+        SetPanelInstant(blueBackdropGroup, false);
+        SetPanelInstant(winScreenGroup, false);
+
         if (skipIntroForTesting)
         {
-            // Testing state: Gameplay UI active immediately
             SetPanelInstant(mainMenuGroup, false);
             SetPanelInstant(introGroup, false);
             SetPanelInstant(gameplayUIGroup, true);
         }
         else
         {
-            // Normal state: Main Menu active, Intro and Gameplay hidden
             SetPanelInstant(mainMenuGroup, true);
             SetPanelInstant(introGroup, false);
             SetPanelInstant(gameplayUIGroup, false);
@@ -61,16 +89,16 @@ public class UIFlowController : MonoBehaviour
 
     public void OnStartClicked()
     {
+        isTransitioningToGameplay = false;
+        isEndingMatch = false;
         startButton.interactable = false;
         StartCoroutine(BootSequenceRoutine());
     }
 
     private IEnumerator BootSequenceRoutine()
     {
-        // 1. Instantly black out the Main Menu
         SetPanelInstant(mainMenuGroup, false);
 
-        // 2. Prepare the video while the screen sits in black
         if (introVideoPlayer != null)
         {
             introVideoPlayer.Prepare();
@@ -78,28 +106,73 @@ public class UIFlowController : MonoBehaviour
                 yield return null;
         }
 
-        // 3. Hold the black screen briefly to sell the "monitor powering on" feel
         yield return new WaitForSeconds(bootBlackoutDelay);
 
-        // 4. Start playing the video and snap the Intro panel on
         if (introVideoPlayer != null)
             introVideoPlayer.Play();
 
         SetPanelInstant(introGroup, true);
     }
 
-    // Automatically called the exact frame the video ends
     private void OnIntroVideoFinished(VideoPlayer vp)
     {
         if (isTransitioningToGameplay) return;
         isTransitioningToGameplay = true;
 
-        // Hard cut from Intro video directly to the live Gameplay UI
         SetPanelInstant(introGroup, false);
         SetPanelInstant(gameplayUIGroup, true);
+    }
 
-        // Ready for Person 2's GameManager hook later:
-        // GameManager.Instance.StartShift();
+    private void HandleJumpscareFinished(string lossReason)
+    {
+        if (isEndingMatch) return;
+        isEndingMatch = true;
+
+        if (jumpscareController != null)
+        {
+            jumpscareController.ResetVisual();
+        }
+
+        if (lossReasonText != null)
+        {
+            lossReasonText.text = lossReason;
+        }
+
+        SetPanelInstant(gameplayUIGroup, false);
+        SetPanelInstant(blueBackdropGroup, true);
+
+        StartCoroutine(ReturnToMainMenuAfterDelay(blueScreenDuration));
+    }
+
+    [ContextMenu("Test Trigger Win")]
+    public void TriggerWin()
+    {
+        if (isEndingMatch) return;
+        isEndingMatch = true;
+
+        SetPanelInstant(gameplayUIGroup, false);
+        SetPanelInstant(winScreenGroup, true);
+
+        StartCoroutine(ReturnToMainMenuAfterDelay(winScreenDuration));
+    }
+
+    private IEnumerator ReturnToMainMenuAfterDelay(float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+
+        Time.timeScale = 1f;
+
+        SetPanelInstant(blueBackdropGroup, false);
+        SetPanelInstant(winScreenGroup, false);
+        SetPanelInstant(gameplayUIGroup, false);
+        SetPanelInstant(introGroup, false);
+
+        if (startButton != null)
+        {
+            startButton.interactable = true;
+        }
+
+        SetPanelInstant(mainMenuGroup, true);
     }
 
     public void OnQuitClicked()
@@ -113,6 +186,7 @@ public class UIFlowController : MonoBehaviour
 
     private void SetPanelInstant(CanvasGroup group, bool isVisible)
     {
+        if (group == null) return;
         group.gameObject.SetActive(isVisible);
         group.alpha = isVisible ? 1f : 0f;
         group.blocksRaycasts = isVisible;
