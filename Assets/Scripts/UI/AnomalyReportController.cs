@@ -42,12 +42,14 @@ public class AnomalyReportController : MonoBehaviour
 
     private int selectedIndex = -1;
     private bool isTransmitting = false;
+    private Coroutine transmitCoroutine;
     private Coroutine jamVisualCoroutine;
 
     private void OnEnable()
     {
         if (anomalyManager != null)
         {
+            anomalyManager.OnReportFailed -= HandleReportFailed;
             anomalyManager.OnReportFailed += HandleReportFailed;
         }
     }
@@ -58,6 +60,26 @@ public class AnomalyReportController : MonoBehaviour
         {
             anomalyManager.OnReportFailed -= HandleReportFailed;
         }
+
+        if (transmitCoroutine != null)
+        {
+            StopCoroutine(transmitCoroutine);
+            transmitCoroutine = null;
+        }
+
+        if (jamVisualCoroutine != null)
+        {
+            StopCoroutine(jamVisualCoroutine);
+            jamVisualCoroutine = null;
+        }
+
+        isTransmitting = false;
+        selectedIndex = -1;
+        if (reportButtonText != null)
+            reportButtonText.text = defaultButtonLabel;
+
+        UpdateSelectionVisuals();
+        UpdateButtonState();
     }
 
     private void Start()
@@ -103,8 +125,11 @@ public class AnomalyReportController : MonoBehaviour
         
         if (reportAudioSource != null && reportSubmitClip != null)
             reportAudioSource.PlayOneShot(reportSubmitClip);
-        
-        StartCoroutine(SubmitReportRoutine(chosenType));
+
+        if (transmitCoroutine != null)
+            StopCoroutine(transmitCoroutine);
+
+        transmitCoroutine = StartCoroutine(SubmitReportRoutine(chosenType));
     }
 
     private IEnumerator SubmitReportRoutine(AnomalyType chosenType)
@@ -119,6 +144,7 @@ public class AnomalyReportController : MonoBehaviour
             yield return new WaitForSecondsRealtime(reportTransmissionSeconds);
 
         isTransmitting = false;
+        transmitCoroutine = null;
 
         // Clear persistent selection once the report completes
         selectedIndex = -1;

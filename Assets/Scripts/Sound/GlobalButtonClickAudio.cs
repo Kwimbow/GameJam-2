@@ -12,8 +12,13 @@ public class GlobalButtonClickAudio : MonoBehaviour
     [Tooltip("Drag the Report button and Reboot button(s) here so they don't play the standard click.")]
     [SerializeField] private List<Button> excludedButtons = new List<Button>();
 
+    private bool listenersBound;
+
     private void Awake()
     {
+        if (listenersBound) return;
+        listenersBound = true;
+
         // Finds every Button inside this Canvas (including inactive panels like Maintenance or Game Over)
         Button[] allButtons = GetComponentsInChildren<Button>(includeInactive: true);
 
@@ -22,6 +27,7 @@ public class GlobalButtonClickAudio : MonoBehaviour
             if (btn == null || excludedButtons.Contains(btn))
                 continue;
 
+            btn.onClick.RemoveListener(PlayStandardClick);
             btn.onClick.AddListener(PlayStandardClick);
         }
     }

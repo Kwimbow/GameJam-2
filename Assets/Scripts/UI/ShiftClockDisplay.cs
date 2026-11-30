@@ -18,13 +18,17 @@ public class ShiftClockDisplay : MonoBehaviour
 
         if (showMinutes)
         {
+            timeManager.OnClockUpdated -= HandleClockUpdated;
             timeManager.OnClockUpdated += HandleClockUpdated;
-            clockNumberText.text = timeManager.FormattedTime;
+            if (clockNumberText != null)
+                clockNumberText.text = timeManager.FormattedTime;
         }
         else
         {
+            timeManager.OnHourChanged -= HandleHourChanged;
             timeManager.OnHourChanged += HandleHourChanged;
-            clockNumberText.text = $"{timeManager.CurrentDisplayHour}:00";
+            if (clockNumberText != null)
+                clockNumberText.text = $"{timeManager.CurrentDisplayHour}:00";
         }
     }
 

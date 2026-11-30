@@ -16,7 +16,7 @@ public class ThreatLevelUI : MonoBehaviour
     [SerializeField] private float inactiveAlpha = 0f;
     [Range(0f, 1f)]
     [SerializeField] private float activeAlpha = 1f;
-    [Range(0f, 1f)]
+    [Range(0f, 15f)]
     [SerializeField] private float criticalBlinkSpeed = 8f;
 
     [Header("High Threat Alarm Audio")]
@@ -31,12 +31,19 @@ public class ThreatLevelUI : MonoBehaviour
     {
         if (anomalyManager != null)
         {
+            anomalyManager.OnThreatLevelChanged -= HandleThreatLevelChanged;
             anomalyManager.OnThreatLevelChanged += HandleThreatLevelChanged;
+            anomalyManager.OnCriticalWarningStarted -= HandleCriticalWarningStarted;
             anomalyManager.OnCriticalWarningStarted += HandleCriticalWarningStarted;
+            anomalyManager.OnCriticalWarningCancelled -= HandleCriticalWarningCancelled;
             anomalyManager.OnCriticalWarningCancelled += HandleCriticalWarningCancelled;
 
             // Sync immediately on enable
             UpdateBarsByCount(anomalyManager.ActiveAnomalyCount);
+            if (anomalyManager.IsOverloadWarningActive)
+            {
+                HandleCriticalWarningStarted(0f);
+            }
         }
     }
 
@@ -60,7 +67,11 @@ public class ThreatLevelUI : MonoBehaviour
 
     private void UpdateBarsByCount(int activeCount)
     {
-        if (threatBars == null || threatBars.Length == 0) return;
+        if (threatBars == null || threatBars.Length == 0)
+        {
+            UpdateThreatAlarm(activeCount);
+            return;
+        }
 
         int litBars = Mathf.Clamp(activeCount, 0, threatBars.Length);
 
@@ -72,6 +83,8 @@ public class ThreatLevelUI : MonoBehaviour
             c.a = (i < litBars) ? activeAlpha : inactiveAlpha;
             threatBars[i].color = c;
         }
+
+        UpdateThreatAlarm(litBars);
     }
 
     private void HandleCriticalWarningStarted(float warningSeconds)

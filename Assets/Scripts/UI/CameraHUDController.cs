@@ -20,11 +20,13 @@ public class CameraHUDController : MonoBehaviour
     {
         if (prevCameraButton != null && cameraRig != null)
         {
+            prevCameraButton.onClick.RemoveListener(cameraRig.PreviousCamera);
             prevCameraButton.onClick.AddListener(cameraRig.PreviousCamera);
         }
 
         if (nextCameraButton != null && cameraRig != null)
         {
+            nextCameraButton.onClick.RemoveListener(cameraRig.NextCamera);
             nextCameraButton.onClick.AddListener(cameraRig.NextCamera);
         }
     }
@@ -33,6 +35,7 @@ public class CameraHUDController : MonoBehaviour
     {
         if (cameraRig != null)
         {
+            cameraRig.OnCameraChanged -= HandleCameraChanged;
             cameraRig.OnCameraChanged += HandleCameraChanged;
 
             // Sync UI immediately if SecurityCameraRig already initialized in Start()
